@@ -1,0 +1,58 @@
+CLP defecto |  | CalcResult(wholesale=false, machineRate=224.0, machineUnit=784.0, materialUnit=1000.0, unitCost=1784.0, totalCost=1784.0, total=10000.0, unitPrice=10000.0, minApplied=true, rawTotal=8920.0, profit=8216.0, low=0.0, high=0.0, unitLow=0.0, unitHigh=0.0)
+CLP defecto | chica | CalcResult(wholesale=false, machineRate=224.0, machineUnit=112.0, materialUnit=240.0, unitCost=352.0, totalCost=352.0, total=10000.0, unitPrice=10000.0, minApplied=true, rawTotal=1760.0, profit=9648.0, low=0.0, high=0.0, unitLow=0.0, unitHigh=0.0)
+CLP defecto | serie | CalcResult(wholesale=false, machineRate=224.0, machineUnit=1792.0, materialUnit=3360.0, unitCost=5152.0, totalCost=25760.0, total=128800.0, unitPrice=25760.0, minApplied=false, rawTotal=128800.0, profit=103040.0, low=0.0, high=0.0, unitLow=0.0, unitHigh=0.0)
+CLP defecto | limite | CalcResult(wholesale=false, machineRate=224.0, machineUnit=784.0, materialUnit=1000.0, unitCost=1784.0, totalCost=17840.0, total=89200.0, unitPrice=8920.0, minApplied=false, rawTotal=89200.0, profit=71360.0, low=0.0, high=0.0, unitLow=0.0, unitHigh=0.0)
+CLP defecto | mayorista | CalcResult(wholesale=true, machineRate=224.0, machineUnit=784.0, materialUnit=1000.0, unitCost=1784.0, totalCost=19624.0, total=0.0, unitPrice=0.0, minApplied=false, rawTotal=0.0, profit=0.0, low=33361.0, high=36304.0, unitLow=3033.0, unitHigh=3300.0)
+CLP defecto | mayorista2 | CalcResult(wholesale=true, machineRate=224.0, machineUnit=504.0, materialUnit=799.1999999999999, unitCost=1303.1999999999998, totalCost=32579.999999999996, total=0.0, unitPrice=0.0, minApplied=false, rawTotal=0.0, profit=0.0, low=55386.0, high=60273.0, unitLow=2215.0, unitHigh=2411.0)
+CLP defecto | mezcla | CalcResult(wholesale=false, machineRate=224.0, machineUnit=253.11999999999998, materialUnit=306.64, unitCost=559.76, totalCost=1119.52, total=10000.0, unitPrice=5000.0, minApplied=true, rawTotal=5598.0, profit=8880.0, low=0.0, high=0.0, unitLow=0.0, unitHigh=0.0)
+CLP defecto | mezcla vencida | CalcResult(wholesale=false, machineRate=224.0, machineUnit=224.0, materialUnit=400.0, unitCost=624.0, totalCost=624.0, total=10000.0, unitPrice=10000.0, minApplied=true, rawTotal=3120.0, profit=9376.0, low=0.0, high=0.0, unitLow=0.0, unitHigh=0.0)
+CLP defecto | cero gramos | null
+CLP defecto | cero horas | null
+CLP defecto | cantidad 0 | CalcResult(wholesale=false, machineRate=224.0, machineUnit=224.0, materialUnit=200.0, unitCost=424.0, totalCost=424.0, total=10000.0, unitPrice=10000.0, minApplied=true, rawTotal=2120.0, profit=9576.0, low=0.0, high=0.0, unitLow=0.0, unitHigh=0.0)
+PEN con decimales |  | CalcResult(wholesale=false, machineRate=0.95, machineUnit=3.3249999999999997, materialUnit=4.25, unitCost=7.574999999999999, totalCost=7.574999999999999, total=26.51, unitPrice=26.51, minApplied=false, rawTotal=26.51, profit=18.93, low=0.0, high=0.0, unitLow=0.0, unitHigh=0.0)
+PEN con decimales | chica | CalcResult(wholesale=false, machineRate=0.95, machineUnit=0.475, materialUnit=1.0, unitCost=1.475, totalCost=1.475, total=25.0, unitPrice=25.0, minApplied=true, rawTotal=5.16, profit=23.52, low=0.0, high=0.0, unitLow=0.0, unitHigh=0.0)
+PEN con decimales | serie | CalcResult(wholesale=false, machineRate=0.95, machineUnit=7.6, materialUnit=18.0, unitCost=25.6, totalCost=128.0, total=448.0, unitPrice=89.6, minApplied=false, rawTotal=448.0, profit=320.0, low=0.0, high=0.0, unitLow=0.0, unitHigh=0.0)
+PEN con decimales | limite | CalcResult(wholesale=false, machineRate=0.95, machineUnit=3.3249999999999997, materialUnit=4.25, unitCost=7.574999999999999, totalCost=75.75, total=265.13, unitPrice=26.51, minApplied=false, rawTotal=265.13, profit=189.38, low=0.0, high=0.0, unitLow=0.0, unitHigh=0.0)
+PEN con decimales | mayorista | CalcResult(wholesale=true, machineRate=0.95, machineUnit=3.3249999999999997, materialUnit=4.25, unitCost=7.574999999999999, totalCost=83.32499999999999, total=0.0, unitPrice=0.0, minApplied=false, rawTotal=0.0, profit=0.0, low=116.66, high=133.32, unitLow=10.61, unitHigh=12.12)
+PEN con decimales | mayorista2 | CalcResult(wholesale=true, machineRate=0.95, machineUnit=2.1374999999999997, materialUnit=3.33, unitCost=5.467499999999999, totalCost=136.68749999999997, total=0.0, unitPrice=0.0, minApplied=false, rawTotal=0.0, profit=0.0, low=191.36, high=218.7, unitLow=7.65, unitHigh=8.75)
+PEN con decimales | mezcla | CalcResult(wholesale=false, machineRate=0.95, machineUnit=1.0735, materialUnit=1.377, unitCost=2.4505, totalCost=4.901, total=25.0, unitPrice=12.5, minApplied=true, rawTotal=17.15, profit=20.1, low=0.0, high=0.0, unitLow=0.0, unitHigh=0.0)
+PEN con decimales | mezcla vencida | CalcResult(wholesale=false, machineRate=0.95, machineUnit=0.95, materialUnit=1.7000000000000002, unitCost=2.6500000000000004, totalCost=2.6500000000000004, total=25.0, unitPrice=25.0, minApplied=true, rawTotal=9.28, profit=22.35, low=0.0, high=0.0, unitLow=0.0, unitHigh=0.0)
+PEN con decimales | cero gramos | null
+PEN con decimales | cero horas | null
+PEN con decimales | cantidad 0 | CalcResult(wholesale=false, machineRate=0.95, machineUnit=0.95, materialUnit=0.8500000000000001, unitCost=1.8, totalCost=1.8, total=25.0, unitPrice=25.0, minApplied=true, rawTotal=6.3, profit=23.2, low=0.0, high=0.0, unitLow=0.0, unitHigh=0.0)
+ARS sin minimo |  | CalcResult(wholesale=false, machineRate=137.0, machineUnit=479.5, materialUnit=1000.0, unitCost=1479.5, totalCost=1479.5, total=4068.63, unitPrice=4068.63, minApplied=false, rawTotal=4068.63, profit=2589.13, low=0.0, high=0.0, unitLow=0.0, unitHigh=0.0)
+ARS sin minimo | chica | CalcResult(wholesale=false, machineRate=137.0, machineUnit=68.5, materialUnit=240.0, unitCost=308.5, totalCost=308.5, total=848.38, unitPrice=848.38, minApplied=false, rawTotal=848.38, profit=539.88, low=0.0, high=0.0, unitLow=0.0, unitHigh=0.0)
+ARS sin minimo | serie | CalcResult(wholesale=false, machineRate=137.0, machineUnit=1096.0, materialUnit=3360.0, unitCost=4456.0, totalCost=22280.0, total=61270.0, unitPrice=12254.0, minApplied=false, rawTotal=61270.0, profit=38990.0, low=0.0, high=0.0, unitLow=0.0, unitHigh=0.0)
+ARS sin minimo | limite | CalcResult(wholesale=false, machineRate=137.0, machineUnit=479.5, materialUnit=1000.0, unitCost=1479.5, totalCost=14795.0, total=40686.25, unitPrice=4068.63, minApplied=false, rawTotal=40686.25, profit=25891.25, low=0.0, high=0.0, unitLow=0.0, unitHigh=0.0)
+ARS sin minimo | mayorista | CalcResult(wholesale=true, machineRate=137.0, machineUnit=479.5, materialUnit=1000.0, unitCost=1479.5, totalCost=16274.5, total=0.0, unitPrice=0.0, minApplied=false, rawTotal=0.0, profit=0.0, low=25306.85, high=30921.55, unitLow=2300.62, unitHigh=2811.05)
+ARS sin minimo | mayorista2 | CalcResult(wholesale=true, machineRate=137.0, machineUnit=308.25, materialUnit=799.1999999999999, unitCost=1107.4499999999998, totalCost=27686.249999999996, total=0.0, unitPrice=0.0, minApplied=false, rawTotal=0.0, profit=0.0, low=43052.12, high=52603.88, unitLow=1722.08, unitHigh=2104.16)
+ARS sin minimo | mezcla | CalcResult(wholesale=false, machineRate=137.0, machineUnit=154.80999999999997, materialUnit=306.64, unitCost=461.44999999999993, totalCost=922.8999999999999, total=2537.98, unitPrice=1268.99, minApplied=false, rawTotal=2537.98, profit=1615.08, low=0.0, high=0.0, unitLow=0.0, unitHigh=0.0)
+ARS sin minimo | mezcla vencida | CalcResult(wholesale=false, machineRate=137.0, machineUnit=137.0, materialUnit=400.0, unitCost=537.0, totalCost=537.0, total=1476.75, unitPrice=1476.75, minApplied=false, rawTotal=1476.75, profit=939.75, low=0.0, high=0.0, unitLow=0.0, unitHigh=0.0)
+ARS sin minimo | cero gramos | null
+ARS sin minimo | cero horas | null
+ARS sin minimo | cantidad 0 | CalcResult(wholesale=false, machineRate=137.0, machineUnit=137.0, materialUnit=200.0, unitCost=337.0, totalCost=337.0, total=926.75, unitPrice=926.75, minApplied=false, rawTotal=926.75, profit=589.75, low=0.0, high=0.0, unitLow=0.0, unitHigh=0.0)
+Presupuesto — Taller Prueba
+RUT: 76.123.456-7
++56 9 1111 2222 · a@b.cl
+Valdivia
+
+Cliente: María
+Pieza: Soporte
+Material: PLA
+Cantidad: 1
+Precio por unidad: $10.000
+Total: $10.000 (CLP)
+
+Fecha: 16-12-2025
+Válido por 15 días (hasta el 31-12-2025).
+
+50 % de anticipo.
+---
+Presupuesto de impresión 3D
+
+Material: PETG
+Cantidad: 12
+Precio por unidad: $2.667
+Total: $32.000 (CLP)
+
+Fecha: 16-12-2025

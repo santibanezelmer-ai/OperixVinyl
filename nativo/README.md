@@ -39,6 +39,10 @@ Al final del resultado, **Enviar presupuesto** pide el cliente (opcional) y ofre
 | Costos y márgenes | dentro de `ContentView.swift` | `CostsScreen.kt` (sección Costos) |
 | Vista previa y envío del presupuesto | dentro de `ContentView.swift` | `QuotesScreen.kt` (sección Presupuestos) |
 | Lectura de MakerWorld | `MakerWorldWebView.swift` | `MakerWorldWebView` en `MainActivity.kt` |
+| Plotter de corte: motor de cálculo (superficie y rollo) | — (solo Android) | `PlotterCalc.kt` |
+| Plotter: catálogos, guardado y estado | — | `PlotterStore.kt`, `PlotterViewModel.kt` |
+| Plotter: formulario y resultado (Cotizar → Plotter de corte) | — | `PlotterScreen.kt` |
+| Plotter: editores de materiales y máquinas | — | `PlotterCatalogs.kt` |
 
 Si cambias una fórmula o un lector, cámbialo en los dos lados. El script que se inyecta en MakerWorld es `MAKERWORLD_INJECT` en ambos `Importers`.
 
@@ -84,7 +88,7 @@ cd nativo/android && ./gradlew installDebug
 Pruebas de las fórmulas, las monedas, el texto del presupuesto y los lectores:
 
 ```bash
-cd nativo/android && ./gradlew testDebugUnitTest
+cd nativo/android && ./gradlew testDebugUnitTest   # 34 pruebas: lectores, regresión 3D (calc3d-golden.txt) y plotter
 ```
 
 La versión de depuración se instala como `cl.calculadora3d.app.dev` ("Calculadora 3D (dev)"), así que puede convivir con la versión publicada. La de publicación usa `cl.calculadora3d.app`. Para generar el AAB: **Build > Generate Signed App Bundle / APK**, o `./gradlew bundleRelease` con tu firma configurada.

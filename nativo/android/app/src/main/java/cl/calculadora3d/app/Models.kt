@@ -128,7 +128,10 @@ private fun saveSettings(ctx: Context, s: Settings) {
 // ---------- Estado de la pantalla ----------
 
 /** Secciones de la barra inferior. */
-enum class Tab(val label: String) { CALC("Calcular"), QUOTES("Presupuestos"), COSTS("Costos"), BUSINESS("Negocio") }
+enum class Tab(val label: String) { CALC("Cotizar"), QUOTES("Presupuestos"), COSTS("Costos"), BUSINESS("Negocio") }
+
+/** Proceso productivo que se cotiza. Cada uno tiene su formulario y su motor de cálculo. */
+enum class Process(val label: String) { PRINT3D("Impresión 3D"), PLOTTER("Plotter de corte") }
 
 class CalculatorViewModel(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
     // Sección visible (sobrevive a la rotación y a que Android cierre la app en segundo plano)
@@ -138,6 +141,15 @@ class CalculatorViewModel(app: Application, private val saved: SavedStateHandle)
     fun open(t: Tab) {
         tab = t
         saved["tab"] = t
+    }
+
+    // Proceso elegido en Cotizar, Presupuestos y Costos
+    var process by mutableStateOf(saved.get<Process>("process") ?: Process.PRINT3D)
+        private set
+
+    fun choose(p: Process) {
+        process = p
+        saved["process"] = p
     }
 
     // Pieza (no se guarda)

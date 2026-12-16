@@ -18,20 +18,26 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun QuotesScreen(vm: CalculatorViewModel, go: (Tab) -> Unit) {
-    val result = vm.result
-    val quote = vm.makeQuote()
-    ScreenColumn("Presupuestos", "Lo que recibe tu cliente, armado con el cálculo actual. No incluye tus costos ni tu margen.") {
-        if (result == null) {
+fun QuotesScreen(vm: CalculatorViewModel, pvm: PlotterViewModel, go: (Tab) -> Unit) {
+    val plotter = vm.process == Process.PLOTTER
+    val makeQuote: () -> Quote? = if (plotter) ({ pvm.makeQuote(vm.client, vm.s) }) else vm::makeQuote
+    val ready = if (plotter) pvm.outcome(vm.s.cur.decimals) is PlotterOutcome.Ok else vm.result != null
+    val quote = makeQuote()
+    ScreenColumn("Presupuestos", "Lo que recibe tu cliente, armado con la cotización actual. No incluye tus costos ni tu margen.") {
+        ProcessSelector(vm.process, vm::choose)
+        Text("Tipo de trabajo: ${vm.process.label}", fontSize = 12.sp, color = C.primary, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.background(C.primarySoft, RoundedCornerShape(999.dp)).padding(horizontal = 10.dp, vertical = 4.dp))
+        if (!ready) {
             CardBox {
                 Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Todavía no hay presupuesto", color = C.text, fontWeight = FontWeight.SemiBold)
-                    Hint("Ingresa los gramos y las horas de la pieza en Calcular para armarlo.", center = true)
-                    OutlineBtn("Ir a Calcular", Modifier.padding(top = 12.dp), height = 44) { go(Tab.CALC) }
+                    Hint(if (plotter) "Elige material y medidas en Cotizar → Plotter de corte para armarlo."
+                        else "Ingresa los gramos y las horas de la pieza en Cotizar para armarlo.", center = true)
+                    OutlineBtn("Ir a Cotizar", Modifier.padding(top = 12.dp), height = 44) { go(Tab.CALC) }
                 }
             }
         } else {
-            SendQuoteCard(vm)
+            SendQuoteCard(vm, makeQuote)
             if (quote != null) {
                 SectionCard("Vista previa", "Este es el texto que se copia y se envía por WhatsApp. El PDF lleva los mismos datos y tu logo.") {
                     Text(
@@ -42,8 +48,8 @@ fun QuotesScreen(vm: CalculatorViewModel, go: (Tab) -> Unit) {
             } else {
                 CardBox {
                     Text("Falta el precio final", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.text)
-                    Hint("En pedidos mayoristas defines el total que verá tu cliente en Calcular, bajo el rango sugerido.")
-                    LinkText("Ir a Calcular") { go(Tab.CALC) }
+                    Hint("En pedidos mayoristas defines el total que verá tu cliente en Cotizar, bajo el rango sugerido.")
+                    LinkText("Ir a Cotizar") { go(Tab.CALC) }
                 }
             }
         }
@@ -57,6 +63,6 @@ fun QuotesScreen(vm: CalculatorViewModel, go: (Tab) -> Unit) {
                 (if (s.validityDays > 0) "${s.validityDays} días" else "sin plazo"), fontSize = 12.sp, color = C.muted)
             LinkText("Editar en Negocio", Modifier.padding(top = 6.dp)) { go(Tab.BUSINESS) }
         }
-        Hint("Los presupuestos no se guardan en un historial: cada uno se genera desde el cálculo actual.", center = true)
+        Hint("Los presupuestos no se guardan en un historial: cada uno se genera desde la cotización actual.", center = true)
     }
 }

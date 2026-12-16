@@ -98,6 +98,7 @@ object C {
 
 class MainActivity : ComponentActivity() {
     private val vm: CalculatorViewModel by viewModels()
+    private val pvm: PlotterViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -105,7 +106,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(primary = C.primary, background = C.bg, surface = C.card)) {
-                AppRoot(vm)
+                AppRoot(vm, pvm)
             }
         }
     }
@@ -118,7 +119,10 @@ class MainActivity : ComponentActivity() {
     /** "Compartir → Calculadora 3D" (enlaces o archivos) y "Abrir con" para .3mf / .gcode. */
     private fun handleIntent(intent: Intent?) {
         intent ?: return
-        if (intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_VIEW) vm.open(Tab.CALC)
+        if (intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_VIEW) {
+            vm.open(Tab.CALC)
+            vm.choose(Process.PRINT3D) // los archivos .3mf / .gcode son de impresión 3D
+        }
         when (intent.action) {
             Intent.ACTION_SEND -> {
                 val stream = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
@@ -145,7 +149,7 @@ private fun Tab.icon(): ImageVector = when (this) {
 }
 
 @Composable
-fun AppRoot(vm: CalculatorViewModel) {
+fun AppRoot(vm: CalculatorViewModel, pvm: PlotterViewModel) {
     val focus = LocalFocusManager.current
     val screens = rememberSaveableStateHolder() // conserva el scroll de cada sección
     fun go(t: Tab) {
@@ -158,8 +162,9 @@ fun AppRoot(vm: CalculatorViewModel) {
     val wholesaleLow = if (r?.wholesale == true) r.low else null
     LaunchedEffect(wholesaleLow) { vm.syncWholesale(wholesaleLow) }
 
-    // Atrás: desde otra sección vuelve a Calcular; desde Calcular, sale como siempre
+    // Atrás: cierra un editor abierto; desde otra sección vuelve a Cotizar; desde Cotizar, sale como siempre
     BackHandler(enabled = vm.tab != Tab.CALC) { go(Tab.CALC) }
+    val editing = pvm.materialDraft != null || pvm.machineDraft != null
 
     Scaffold(
         containerColor = C.bg,
@@ -168,10 +173,17 @@ fun AppRoot(vm: CalculatorViewModel) {
         Box(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad).imePadding()) {
             screens.SaveableStateProvider(vm.tab.name) {
                 when (vm.tab) {
-                    Tab.CALC -> CalculateScreen(vm, ::go)
-                    Tab.QUOTES -> QuotesScreen(vm, ::go)
-                    Tab.COSTS -> CostsScreen(vm)
+                    Tab.CALC -> CalculateScreen(vm, pvm, ::go)
+                    Tab.QUOTES -> QuotesScreen(vm, pvm, ::go)
+                    Tab.COSTS -> CostsScreen(vm, pvm)
                     Tab.BUSINESS -> BusinessScreen(vm)
+                }
+            }
+            // Editores de catálogo del plotter (se abren desde Cotizar o Costos)
+            if (editing) {
+                Box(Modifier.fillMaxSize().background(C.bg)) {
+                    pvm.materialDraft?.let { MaterialEditor(pvm, it, vm.s.cur) }
+                    pvm.machineDraft?.let { MachineEditor(pvm, it, vm.s.cur) }
                 }
             }
             // La lectura de MakerWorld sigue aunque el usuario cambie de sección
@@ -242,6 +254,22 @@ private fun MakerWorldWebView(url: String, onMessage: (String) -> Unit, onError:
 }
 
 // ---------- Componentes ----------
+
+/** Selector de proceso: Impresión 3D | Plotter de corte. */
+@Composable
+internal fun ProcessSelector(current: Process, onSelect: (Process) -> Unit) {
+    Row(Modifier.fillMaxWidth().background(C.border, RoundedCornerShape(12.dp)).padding(3.dp)) {
+        Process.entries.forEach { p ->
+            val on = p == current
+            Box(
+                Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                    .background(if (on) C.card else Color.Transparent)
+                    .clickable { if (!on) onSelect(p) }.padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(p.label, color = if (on) C.primary else C.muted, fontWeight = FontWeight.SemiBold, fontSize = 14.sp) }
+        }
+    }
+}
 
 /** Contenido de una sección: título, bajada y tarjetas con scroll propio. */
 @Composable

@@ -46,42 +46,49 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun CalculateScreen(vm: CalculatorViewModel, go: (Tab) -> Unit) {
+fun CalculateScreen(vm: CalculatorViewModel, pvm: PlotterViewModel, go: (Tab) -> Unit) {
     val result = vm.result
-    ScreenColumn("Calcular", "Nueva impresión: importa o ingresa los datos y obtén el precio sugerido.") {
-        ImportCard(vm)
+    val plotter = vm.process == Process.PLOTTER
+    ScreenColumn("Cotizar", if (plotter) "Corte en plotter: material, medidas y cantidad para obtener el precio sugerido."
+        else "Impresión 3D: importa o ingresa los datos y obtén el precio sugerido.") {
+        ProcessSelector(vm.process, vm::choose)
+        if (plotter) {
+            PlotterForm(vm, pvm, go)
+        } else {
+            ImportCard(vm)
 
-        // 1 · Pieza
-        Card(1, "La pieza") {
-            Field("Nombre de la pieza — opcional") {
-                Input(vm.name, { vm.name = it }, "Ej. Soporte de audífonos")
+            // 1 · Pieza
+            Card(1, "La pieza") {
+                Field("Nombre de la pieza — opcional") {
+                    Input(vm.name, { vm.name = it }, "Ej. Soporte de audífonos")
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NumField("Filamento", vm.grams, { vm.grams = it }, unit = "g", placeholder = "50")
+                    NumField("Impresión", vm.hours, { vm.hours = it }, unit = "h", placeholder = "3,5")
+                    NumField("Cantidad", vm.qty, { vm.qty = it }, integer = true)
+                }
+                Hint("Gramos y horas los entrega tu slicer (Bambu Studio, OrcaSlicer, PrusaSlicer…).")
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                NumField("Filamento", vm.grams, { vm.grams = it }, unit = "g", placeholder = "50")
-                NumField("Impresión", vm.hours, { vm.hours = it }, unit = "h", placeholder = "3,5")
-                NumField("Cantidad", vm.qty, { vm.qty = it }, integer = true)
+
+            // 2 · Material
+            Card(2, "Material") {
+                MaterialSelector(vm)
+                val cur = vm.s.cur
+                Hint(Material.entries.joinToString(" · ") { "${it.name} ${money(vm.s.price(it), cur)}/g" })
+                LinkText("Editar precios en Costos") { go(Tab.COSTS) }
             }
-            Hint("Gramos y horas los entrega tu slicer (Bambu Studio, OrcaSlicer, PrusaSlicer…).")
+
+            // 3 · Parámetros
+            Card(3, "Parámetros de cálculo") {
+                ParamsSummary(vm)
+                LinkText("Ajustar en Costos", Modifier.padding(top = 6.dp)) { go(Tab.COSTS) }
+            }
+
+            // Resultado
+            ResultCard(vm, result)
+
+            if (result != null) SendQuoteCard(vm, makeQuote = vm::makeQuote, onPreview = { go(Tab.QUOTES) })
         }
-
-        // 2 · Material
-        Card(2, "Material") {
-            MaterialSelector(vm)
-            val cur = vm.s.cur
-            Hint(Material.entries.joinToString(" · ") { "${it.name} ${money(vm.s.price(it), cur)}/g" })
-            LinkText("Editar precios en Costos") { go(Tab.COSTS) }
-        }
-
-        // 3 · Parámetros
-        Card(3, "Parámetros de cálculo") {
-            ParamsSummary(vm)
-            LinkText("Ajustar en Costos", Modifier.padding(top = 6.dp)) { go(Tab.COSTS) }
-        }
-
-        // Resultado
-        ResultCard(vm, result)
-
-        if (result != null) SendQuoteCard(vm, onPreview = { go(Tab.QUOTES) })
     }
 }
 
@@ -185,22 +192,22 @@ private fun ResultCard(vm: CalculatorViewModel, r: CalcResult?) {
 // ---------- Enviar presupuesto (se usa en Calcular y en Presupuestos) ----------
 
 @Composable
-internal fun SendQuoteCard(vm: CalculatorViewModel, onPreview: (() -> Unit)? = null) {
+internal fun SendQuoteCard(vm: CalculatorViewModel, makeQuote: () -> Quote?, onPreview: (() -> Unit)? = null) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     var alert by remember { mutableStateOf<String?>(null) }
-    val enabled = vm.quote != null
+    val enabled = makeQuote() != null
     CardBox {
         Text("Enviar presupuesto", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.text)
         Field("Cliente — opcional") { Input(vm.client, { vm.client = it }, "Ej. María González") }
         Row(Modifier.padding(top = 14.dp).alpha(if (enabled) 1f else 0.45f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlineBtn("PDF", Modifier.weight(1f), enabled) {
                 focus.clearFocus()
-                vm.makeQuote()?.let { q -> runCatching { exportPdf(context, q) }.onFailure { alert = it.message ?: it.toString() } }
+                makeQuote()?.let { q -> runCatching { exportPdf(context, q) }.onFailure { alert = it.message ?: it.toString() } }
             }
             OutlineBtn("Copiar texto", Modifier.weight(1.4f), enabled) {
                 focus.clearFocus()
-                vm.makeQuote()?.let { q ->
+                makeQuote()?.let { q ->
                     copyQuote(context, q)
                     // Android 13+ ya muestra su propio aviso al copiar
                     if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, "Presupuesto copiado", Toast.LENGTH_SHORT).show()
@@ -208,7 +215,7 @@ internal fun SendQuoteCard(vm: CalculatorViewModel, onPreview: (() -> Unit)? = n
             }
         }
         Button(
-            onClick = { vm.makeQuote()?.let { if (!sendWhatsApp(context, it)) alert = "¿Tienes WhatsApp instalado?" } },
+            onClick = { makeQuote()?.let { if (!sendWhatsApp(context, it)) alert = "¿Tienes WhatsApp instalado?" } },
             enabled = enabled,
             shape = RoundedCornerShape(10.dp),
             colors = ButtonDefaults.buttonColors(containerColor = C.green, disabledContainerColor = C.green.copy(alpha = 0.45f)),

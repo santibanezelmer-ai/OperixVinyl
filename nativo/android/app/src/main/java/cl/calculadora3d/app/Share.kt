@@ -24,15 +24,28 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
+/** Detalle de un trabajo de plotter para el cliente (sin costos ni márgenes). */
+data class PlotterQuoteLine(val material: String, val color: String, val widthCm: Double, val heightCm: Double, val piecesPerUnit: Int)
+
+data class PlotterQuoteInfo(val name: String, val description: String, val quantity: Int, val lines: List<PlotterQuoteLine>)
+
 data class Quote(
-    val piece: Piece,
+    /** Pieza de impresión 3D; null en un trabajo de plotter. */
+    val piece: Piece?,
     val unitPrice: Double,
     val total: Double,
     val client: String,
     /** Datos del negocio, moneda, validez y notas. */
     val business: Settings,
     val date: Date = Date(),
+    /** Detalle de plotter de corte; null = impresión 3D. */
+    val plotter: PlotterQuoteInfo? = null,
 )
+
+/** Medidas de una línea de plotter: "30 × 10 cm". */
+private fun PlotterQuoteLine.size() = "${num(widthCm)} × ${num(heightCm)} cm"
+
+private fun PlotterQuoteLine.materialLabel() = if (color.isBlank()) material else "$material, $color"
 
 private fun fmtDate(d: Date) = SimpleDateFormat("dd-MM-yyyy", Locale.US).format(d)
 
@@ -58,15 +71,45 @@ private fun Quote.validityLine(): String? = validUntil()?.let {
 
 /** Texto para el cliente: no incluye costos ni margen. */
 fun quoteText(q: Quote): String {
+    q.plotter?.let { return plotterQuoteText(q, it) }
     val c = q.business.cur
     val lines = mutableListOf<String>()
     lines += if (q.business.businessName.isNotBlank()) "Presupuesto — ${q.business.businessName.trim()}" else "Presupuesto de impresión 3D"
     lines += q.contactLines()
     lines += ""
     if (q.client.isNotBlank()) lines += "Cliente: ${q.client.trim()}"
-    if (q.piece.name.isNotEmpty()) lines += "Pieza: ${q.piece.name}"
-    lines += "Material: ${q.piece.material}"
-    lines += "Cantidad: ${q.piece.qty}"
+    val piece = q.piece!!
+    if (piece.name.isNotEmpty()) lines += "Pieza: ${piece.name}"
+    lines += "Material: ${piece.material}"
+    lines += "Cantidad: ${piece.qty}"
+    lines += "Precio por unidad: ${money(q.unitPrice, c)}"
+    lines += "Total: ${money(q.total, c)} (${c.code})"
+    lines += ""
+    lines += "Fecha: ${fmtDate(q.date)}"
+    q.validityLine()?.let { lines += it }
+    if (q.business.notes.isNotBlank()) { lines += ""; lines += q.business.notes.trim() }
+    return lines.joinToString("\n")
+}
+
+/** Texto para el cliente de un trabajo de plotter de corte: producto, medidas, cantidad, material y precio. */
+private fun plotterQuoteText(q: Quote, p: PlotterQuoteInfo): String {
+    val c = q.business.cur
+    val lines = mutableListOf<String>()
+    lines += if (q.business.businessName.isNotBlank()) "Presupuesto — ${q.business.businessName.trim()}" else "Presupuesto de corte en plotter"
+    lines += q.contactLines()
+    lines += ""
+    if (q.client.isNotBlank()) lines += "Cliente: ${q.client.trim()}"
+    lines += "Trabajo: corte en plotter"
+    if (p.name.isNotEmpty()) lines += "Producto: ${p.name}"
+    if (p.description.isNotEmpty()) lines += "Descripción: ${p.description}"
+    if (p.lines.size == 1) {
+        val l = p.lines[0]
+        lines += "Material: ${l.materialLabel()}"
+        lines += "Medidas: ${l.size()}"
+    } else {
+        p.lines.forEachIndexed { i, l -> lines += "Diseño ${i + 1}: ${l.materialLabel()} · ${l.size()}" + if (l.piecesPerUnit > 1) " × ${l.piecesPerUnit}" else "" }
+    }
+    lines += "Cantidad: ${p.quantity}"
     lines += "Precio por unidad: ${money(q.unitPrice, c)}"
     lines += "Total: ${money(q.total, c)} (${c.code})"
     lines += ""
@@ -131,7 +174,8 @@ fun makeQuotePdf(context: Context, q: Quote): File {
         textX = margin + w + 16
     }
     val textW = (margin + width - textX).toInt()
-    val title = layout(q.business.businessName.trim().ifEmpty { "Presupuesto de impresión 3D" }, paint(20f, ink, bold = true), textW)
+    val title = layout(q.business.businessName.trim().ifEmpty { if (q.plotter != null) "Presupuesto de corte en plotter" else "Presupuesto de impresión 3D" },
+        paint(20f, ink, bold = true), textW)
     draw(title, textX, y)
     var ty = y + title.height + 4
     for (l in q.contactLines()) {
@@ -144,7 +188,7 @@ fun makeQuotePdf(context: Context, q: Quote): File {
     y += 22
 
     // Título del documento, fecha y cliente
-    cv.drawText("PRESUPUESTO", margin, y + 14, paint(16f, primary, bold = true))
+    cv.drawText(if (q.plotter != null) "PRESUPUESTO · CORTE EN PLOTTER" else "PRESUPUESTO", margin, y + 14, paint(16f, primary, bold = true))
     cv.drawText("Fecha: ${fmtDate(q.date)}", margin + width, y + 14, paint(11f, muted, align = Paint.Align.RIGHT))
     y += 24
     if (q.client.isNotBlank()) {
@@ -156,10 +200,20 @@ fun makeQuotePdf(context: Context, q: Quote): File {
 
     // Tabla
     data class Col(val title: String, val frac: Float, val right: Boolean)
-    val cols = listOf(Col("PIEZA", .34f, false), Col("MATERIAL", .14f, false), Col("CANTIDAD", .14f, true),
+    val p = q.plotter
+    val cols = if (p == null) listOf(Col("PIEZA", .34f, false), Col("MATERIAL", .14f, false), Col("CANTIDAD", .14f, true),
         Col("P. UNITARIO", .19f, true), Col("SUBTOTAL", .19f, true))
-    val values = listOf(q.piece.name.ifEmpty { "Impresión 3D" }, q.piece.material.name, q.piece.qty.toString(),
-        money(q.unitPrice, c), money(q.total, c))
+    else listOf(Col("PRODUCTO", .25f, false), Col("MATERIAL", .19f, false), Col("MEDIDAS", .16f, false), Col("CANT.", .10f, true),
+        Col("P. UNITARIO", .15f, true), Col("SUBTOTAL", .15f, true))
+    val values = if (p == null) {
+        val piece = q.piece!!
+        listOf(piece.name.ifEmpty { "Impresión 3D" }, piece.material.name, piece.qty.toString(), money(q.unitPrice, c), money(q.total, c))
+    } else listOf(
+        listOf(p.name.ifEmpty { "Corte en plotter" }, p.description).filter { it.isNotEmpty() }.joinToString("\n"),
+        p.lines.joinToString("\n") { it.materialLabel() },
+        p.lines.joinToString("\n") { it.size() + if (it.piecesPerUnit > 1) " × ${it.piecesPerUnit}" else "" },
+        p.quantity.toString(), money(q.unitPrice, c), money(q.total, c),
+    )
     val linePaint = Paint().apply { color = line }
 
     fun row(texts: List<String>, size: Float, color: Int, bold: Boolean, minH: Float) {
