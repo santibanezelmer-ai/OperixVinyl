@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Nombre visible de la app (inicio, cajón, información y recientes).
+         build.gradle.kts todavía define "app_name" (Calculadora 3D); el manifest ya no lo usa. -->
+    <string name="nexora_app_name" translatable="false">NEXORA Calculadora</string>
+</resources>
