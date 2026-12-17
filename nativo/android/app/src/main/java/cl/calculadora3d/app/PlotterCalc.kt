@@ -86,6 +86,7 @@ val DEFAULT_PLOTTER_CATEGORIES = listOf(
     PlotterCategory("vinilo-textil", "Vinilo textil", 3.0),
     PlotterCategory("pvc", "PVC", 2.0),
     PlotterCategory("cartulina", "Cartulina", 2.0),
+    PlotterCategory("cinta", "Cinta de transferencia", 1.0),
     PlotterCategory("otro", "Otro", 2.0),
 )
 

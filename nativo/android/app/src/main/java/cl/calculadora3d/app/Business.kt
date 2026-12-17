@@ -13,7 +13,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,11 +41,14 @@ import java.io.ByteArrayOutputStream
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun BusinessScreen(vm: CalculatorViewModel) {
+fun BusinessScreen(vm: CalculatorViewModel, nvm: NexoraViewModel) {
     val context = LocalContext.current
     val s = vm.s
     val cur = s.cur
     var previousCurrency by remember { mutableStateOf<String?>(null) }
+    var pickCountry by remember { mutableStateOf(false) }
+    var pickCurrency by remember { mutableStateOf(false) }
+    val country = countryOf(nvm.data.businessCountry)
 
     val pickLogo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
@@ -58,31 +61,15 @@ fun BusinessScreen(vm: CalculatorViewModel) {
         vm.update { it.copy(logo = out.toByteArray()) }
     }
 
-    ScreenColumn("Negocio", "Estos datos aparecen en el presupuesto que le envías a tu cliente (PDF, texto o WhatsApp). Quedan guardados en este teléfono.") {
+    SubScreen("Negocio y configuración", "Estos datos aparecen en los presupuestos que emites. Quedan guardados en este teléfono.", nvm::pop) {
         CardBox {
             Text("País y moneda", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.text)
-            FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                CURRENCIES.forEach { c ->
-                    val on = c.code == s.currency
-                    Text(
-                        "${c.country} · ${c.code}",
-                        fontSize = 13.sp,
-                        color = if (on) C.primary else C.text,
-                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                        modifier = Modifier.clip(CircleShape)
-                            .background(if (on) C.primarySoft else Color.Transparent)
-                            .border(1.dp, if (on) C.primary else C.border, CircleShape)
-                            .clickable {
-                                if (!on) {
-                                    previousCurrency = s.currency
-                                    vm.update { it.copy(currency = c.code) }
-                                }
-                            }
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                    )
-                }
+            Hint("El país define la identificación tributaria; la moneda, en qué se cotiza. Puedes cotizar en USD sin cambiar de país.")
+            ListRow("País del negocio: ${country.name}", "Identificación: ${country.taxIdLabel}") { pickCountry = true }
+            Box(Modifier.padding(top = 8.dp)) {
+                ListRow("Moneda de cotización: ${cur.code}", "${currencyName(cur.code)} · ${money(12345.5, cur)}") { pickCurrency = true }
             }
-            Hint("Ejemplo: ${money(12345.5, cur)} (${cur.plural}).")
+            Hint("Los presupuestos ya emitidos conservan su moneda original. No hay conversión automática de divisas.")
             previousCurrency?.let { prev ->
                 Text(
                     "Cambiaste de $prev a ${cur.code}. Tus costos no se convierten solos: revisa el \$/g de cada material, la depreciación, la luz, el desgaste de boquilla y el precio mínimo.",
@@ -94,7 +81,7 @@ fun BusinessScreen(vm: CalculatorViewModel) {
         CardBox {
             Text("Datos del negocio", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.text)
             Field("Nombre del negocio") { Input(s.businessName, { t -> vm.update { it.copy(businessName = t) } }, "Ej. Taller 3D Ñuñoa") }
-            Field("${cur.taxIdLabel} — opcional") { Input(s.taxId, { t -> vm.update { it.copy(taxId = t) } }, "Número de ${cur.taxIdLabel}") }
+            Field("${country.taxIdLabel} — opcional") { Input(s.taxId, { t -> vm.update { it.copy(taxId = t) } }, "Número de ${country.taxIdLabel}") }
             Field("Teléfono / WhatsApp — opcional") {
                 Input(s.phone, { t -> vm.update { it.copy(phone = t) } }, "Ej. +56 9 1234 5678", keyboard = KeyboardOptions(keyboardType = KeyboardType.Phone))
             }
@@ -132,5 +119,13 @@ fun BusinessScreen(vm: CalculatorViewModel) {
                     "Ej. 50 % de anticipo. Entrega en 3 días hábiles. Despacho no incluido.", lines = 4)
             }
         }
+    }
+    if (pickCountry) SearchPicker("País del negocio", ::searchCountries, { it.name }, { "${it.taxIdLabel} · moneda habitual ${it.currency}" },
+        { it.code == country.code }, { pickCountry = false }) { c -> pickCountry = false; nvm.setCountry(c.code) }
+    if (pickCurrency) SearchPicker("Moneda de cotización", ::searchCurrencies, { "${it.code} · ${currencyName(it.code)}" },
+        { (countriesUsing(it.code).ifEmpty { listOf(it.country) }).joinToString(", ") + " · " + money(1234.5, it) }, { it.code == s.currency },
+        { pickCurrency = false }) { c ->
+        pickCurrency = false
+        if (c.code != s.currency) { previousCurrency = s.currency; vm.update { it.copy(currency = c.code) } }
     }
 }

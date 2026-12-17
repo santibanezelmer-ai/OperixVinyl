@@ -46,7 +46,9 @@ fun plotterFromJson(raw: String?): PlotterSettings {
             return (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { runCatching { f(it) }.getOrNull() } }
         }
         PlotterSettings(
-            categories = list("categories", d.categories) { PlotterCategory(it.getString("id"), it.getString("name"), it.getDouble("factor")) },
+            // Categorías nuevas de la app (p. ej. cinta de transferencia) se suman sin tocar las guardadas
+            categories = list("categories", d.categories) { PlotterCategory(it.getString("id"), it.getString("name"), it.getDouble("factor")) }
+                .let { saved -> saved + d.categories.filter { def -> saved.none { it.id == def.id } } },
             materials = list("materials", d.materials) {
                 PlotterMaterial(it.getString("id"), it.getString("name"), it.getString("categoryId"), it.optString("brand"), it.optString("color"),
                     it.getDouble("widthCm"), it.getDouble("lengthCm"), it.getDouble("price"), it.optString("supplier"),

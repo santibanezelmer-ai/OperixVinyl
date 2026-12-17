@@ -34,15 +34,23 @@ Al final del resultado, **Enviar presupuesto** pide el cliente (opcional) y ofre
 | PDF del presupuesto | `Share.swift` | `Share.kt` |
 | Estado y guardado | `Models.swift` | `Models.kt` |
 | Pantalla de la calculadora | `ContentView.swift` | `CalculateScreen.kt` (sección Calcular) |
-| Pantalla "Tu negocio" | `BusinessView.swift` | `Business.kt` (sección Negocio) |
+| Pantalla "Tu negocio" | `BusinessView.swift` | `Business.kt` (Más → Negocio y configuración) |
 | Barra inferior y componentes comunes | — (iOS: una sola pantalla) | `MainActivity.kt` |
-| Costos y márgenes | dentro de `ContentView.swift` | `CostsScreen.kt` (sección Costos) |
+| Costos y márgenes | dentro de `ContentView.swift` | `CostsScreen.kt` (Más → Costos y máquinas) |
 | Vista previa y envío del presupuesto | dentro de `ContentView.swift` | `QuotesScreen.kt` (sección Presupuestos) |
 | Lectura de MakerWorld | `MakerWorldWebView.swift` | `MakerWorldWebView` en `MainActivity.kt` |
 | Plotter de corte: motor de cálculo (superficie y rollo) | — (solo Android) | `PlotterCalc.kt` |
 | Plotter: catálogos, guardado y estado | — | `PlotterStore.kt`, `PlotterViewModel.kt` |
 | Plotter: formulario y resultado (Cotizar → Plotter de corte) | — | `PlotterScreen.kt` |
 | Plotter: editores de materiales y máquinas | — | `PlotterCatalogs.kt` |
+| Gestión NEXORA: modelo de datos (clientes, presupuestos, inventario, órdenes) | — (solo Android) | `NexoraModels.kt` |
+| Gestión: reglas (presupuestos, stock, órdenes, reportes) | — | `NexoraLogic.kt` |
+| Gestión: JSON, migración y respaldos con verificación | — | `NexoraJson.kt`, `NexoraStore.kt` |
+| Gestión: estado y navegación entre pantallas | — | `NexoraViewModel.kt`, `NexoraUi.kt` |
+| Países y monedas | — | `Regions.kt` (+ `CURRENCIES` en `Calc.kt`) |
+| Inicio, Reportes y menú Más | — | `HomeScreen.kt` |
+| Historial y detalle de presupuestos (PDF multiproducto, CSV) | — | `QuotesScreen.kt`, `RecordShare.kt` |
+| Clientes / Inventario / Órdenes / Respaldo | — | `ClientsScreen.kt`, `InventoryScreen.kt`, `OrdersScreen.kt`, `BackupScreen.kt` |
 
 Si cambias una fórmula o un lector, cámbialo en los dos lados. El script que se inyecta en MakerWorld es `MAKERWORLD_INJECT` en ambos `Importers`.
 

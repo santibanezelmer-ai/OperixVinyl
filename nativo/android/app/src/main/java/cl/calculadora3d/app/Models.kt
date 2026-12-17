@@ -128,14 +128,14 @@ private fun saveSettings(ctx: Context, s: Settings) {
 // ---------- Estado de la pantalla ----------
 
 /** Secciones de la barra inferior. */
-enum class Tab(val label: String) { CALC("Cotizar"), QUOTES("Presupuestos"), COSTS("Costos"), BUSINESS("Negocio") }
+enum class Tab(val label: String) { HOME("Inicio"), CALC("Cotizar"), QUOTES("Presupuestos"), INVENTORY("Inventario"), MORE("Más") }
 
 /** Proceso productivo que se cotiza. Cada uno tiene su formulario y su motor de cálculo. */
 enum class Process(val label: String) { PRINT3D("Impresión 3D"), PLOTTER("Plotter de corte") }
 
 class CalculatorViewModel(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
     // Sección visible (sobrevive a la rotación y a que Android cierre la app en segundo plano)
-    var tab by mutableStateOf(saved.get<Tab>("tab") ?: Tab.CALC)
+    var tab by mutableStateOf(saved.get<Tab>("tab") ?: Tab.HOME)
         private set
 
     fun open(t: Tab) {
@@ -172,6 +172,9 @@ class CalculatorViewModel(app: Application, private val saved: SavedStateHandle)
         s = f(s)
         saveSettings(getApplication(), s)
     }
+
+    /** Vuelve a leer los ajustes guardados (después de restaurar un respaldo). */
+    fun reloadSettings() { s = loadSettings(getApplication()) }
 
     val piece: Piece
         get() {

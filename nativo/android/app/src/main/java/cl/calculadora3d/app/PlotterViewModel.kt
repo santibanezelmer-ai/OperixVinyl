@@ -11,6 +11,17 @@ import androidx.lifecycle.AndroidViewModel
 import java.util.UUID
 
 /** Fila editable de "materiales adicionales". */
+/** Un diseño del trabajo: su material, color, medidas y piezas por unidad (varios colores o materiales por trabajo). */
+class DesignRow(materialId: String? = null, color: String = "") {
+    var materialId by mutableStateOf(materialId)
+    var color by mutableStateOf(color)
+    var width by mutableStateOf("")
+    var height by mutableStateOf("")
+    var pieces by mutableStateOf("1")
+    /** Lista de materiales desplegada para elegir. */
+    var picking by mutableStateOf(false)
+}
+
 class ExtraRow(name: String = "", amount: String = "") {
     var name by mutableStateOf(name)
     var amount by mutableStateOf(amount)
@@ -80,14 +91,18 @@ class PlotterViewModel(app: Application) : AndroidViewModel(app) {
         savePlotter(getApplication(), ps)
     }
 
+    /** Vuelve a leer el catálogo guardado (después de restaurar un respaldo). */
+    fun reload() {
+        ps = loadPlotter(getApplication())
+        clearJob()
+    }
+
     // Trabajo en curso (no se guarda)
     var name by mutableStateOf("")
     var description by mutableStateOf("")
     var machineId by mutableStateOf<String?>(ps.machines.firstOrNull()?.id)
-    var materialId by mutableStateOf<String?>(ps.materials.firstOrNull()?.id)
-    var color by mutableStateOf(ps.materials.firstOrNull()?.color ?: "")
-    var width by mutableStateOf("")
-    var height by mutableStateOf("")
+    /** Diseños del trabajo (al menos uno). */
+    val designs = mutableStateListOf(DesignRow(ps.materials.firstOrNull()?.id, ps.materials.firstOrNull()?.color ?: ""))
     var qty by mutableStateOf("1")
     var method by mutableStateOf(PlotterMethod.SURFACE)
     var waste by mutableStateOf(num(ps.defaultWastePct))
@@ -97,9 +112,25 @@ class PlotterViewModel(app: Application) : AndroidViewModel(app) {
     var hours by mutableStateOf("")
     var notes by mutableStateOf("")
 
-    fun selectMaterial(id: String) {
-        materialId = id
-        color = ps.material(id)?.color ?: ""
+    fun selectMaterial(row: DesignRow, id: String) {
+        row.materialId = id
+        row.color = ps.material(id)?.color ?: ""
+        row.picking = false
+    }
+
+    /** Diseño nuevo con el mismo material del último (lo usual: otro color o tamaño). */
+    fun addDesign() {
+        val last = designs.lastOrNull()
+        designs.add(DesignRow(last?.materialId ?: ps.materials.firstOrNull()?.id, ""))
+    }
+
+    /** Deja el formulario listo para el siguiente trabajo (conserva máquina y método). */
+    fun clearJob() {
+        name = ""; description = ""; qty = "1"; labor = ""; hours = ""; notes = ""
+        extras.clear()
+        designs.clear()
+        designs.add(DesignRow(ps.materials.firstOrNull()?.id, ps.materials.firstOrNull()?.color ?: ""))
+        waste = num(ps.defaultWastePct)
     }
 
     private fun parsed(t: String): Double = parseNum(t).let { if (it.isFinite()) it else 0.0 }
@@ -111,7 +142,8 @@ class PlotterViewModel(app: Application) : AndroidViewModel(app) {
             name = name.trim(),
             description = description.trim(),
             machineId = machineId,
-            lines = listOf(PlotterLine(materialId, color.trim(), parsed(width), parsed(height))),
+            lines = designs.map { PlotterLine(it.materialId, it.color.trim(), parsed(it.width), parsed(it.height),
+                parseNum(it.pieces).let { p -> if (p.isFinite()) maxOf(1, p.toInt()) else 1 }) },
             quantity = quantity,
             method = method,
             wastePct = parsed(waste),
@@ -123,8 +155,14 @@ class PlotterViewModel(app: Application) : AndroidViewModel(app) {
 
     /** null = todavía faltan las medidas (no es un error). */
     fun outcome(decimals: Int): PlotterOutcome? {
-        if (ps.material(materialId) == null) return if (ps.materials.isEmpty()) null else PlotterOutcome.Error("Elige un material.")
-        if (!(parsed(width) > 0) || !(parsed(height) > 0)) return null
+        if (ps.materials.isEmpty()) return null
+        val sized = { d: DesignRow -> parsed(d.width) > 0 && parsed(d.height) > 0 }
+        if (designs.none { parsed(it.width) > 0 || parsed(it.height) > 0 }) return null
+        designs.forEachIndexed { i, d ->
+            val n = if (designs.size > 1) " del diseño ${i + 1}" else ""
+            if (ps.material(d.materialId) == null) return PlotterOutcome.Error("Elige el material$n.")
+            if (!sized(d)) return if (designs.size == 1) null else PlotterOutcome.Error("Completa ancho y alto$n.")
+        }
         return try {
             PlotterOutcome.Ok(plotterCalculate(job, ps, decimals))
         } catch (e: PlotterError) {
@@ -159,11 +197,11 @@ class PlotterViewModel(app: Application) : AndroidViewModel(app) {
     fun saveMaterial(m: PlotterMaterial) = update { s ->
         val exists = s.materials.any { it.id == m.id }
         s.copy(materials = if (exists) s.materials.map { if (it.id == m.id) m else it } else s.materials + m)
-    }.also { if (materialId == null || materialId == m.id) selectMaterial(m.id) }
+    }.also { designs.filter { it.materialId == null }.forEach { r -> selectMaterial(r, m.id) } }
 
     fun deleteMaterial(id: String) {
         update { s -> s.copy(materials = s.materials.filterNot { it.id == id }) }
-        if (materialId == id) ps.materials.firstOrNull()?.let { selectMaterial(it.id) } ?: run { materialId = null; color = "" }
+        designs.filter { it.materialId == id }.forEach { r -> r.materialId = ps.materials.firstOrNull()?.id; r.color = ps.material(r.materialId)?.color ?: "" }
     }
 
     fun saveMachine(m: PlotterMachine) = update { s ->

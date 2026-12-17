@@ -24,7 +24,7 @@ val PRINTERS = listOf(
 
 const val WHOLESALE_FROM = 11
 
-/** Monedas de Sudamérica. Los separadores siguen la costumbre de cada país. */
+/** Monedas de Sudamérica y México. Los separadores siguen la costumbre de cada país. */
 data class Currency(
     val code: String,
     val country: String,
@@ -47,6 +47,7 @@ val CURRENCIES = listOf(
     Currency("PEN", "Perú", "S/", 2, ',', '.', "soles", "RUC"),
     Currency("UYU", "Uruguay", "\$U", 2, '.', ',', "pesos uruguayos", "RUT"),
     Currency("VES", "Venezuela", "Bs.", 2, '.', ',', "bolívares", "RIF"),
+    Currency("MXN", "México", "$", 2, ',', '.', "pesos mexicanos", "RFC"),
 )
 
 fun currencyOf(code: String) = CURRENCIES.firstOrNull { it.code == code } ?: CURRENCIES.first()

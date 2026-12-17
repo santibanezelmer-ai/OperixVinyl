@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.sp
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ColumnScope.PlotterForm(vm: CalculatorViewModel, pvm: PlotterViewModel, go: (Tab) -> Unit) {
+fun ColumnScope.PlotterForm(vm: CalculatorViewModel, pvm: PlotterViewModel, nvm: NexoraViewModel, openQuote: (String) -> Unit) {
     val cur = vm.s.cur
     val ps = pvm.ps
 
@@ -38,13 +38,12 @@ fun ColumnScope.PlotterForm(vm: CalculatorViewModel, pvm: PlotterViewModel, go: 
         Field("Descripción — aparece en el presupuesto") { Input(pvm.description, { pvm.description = it }, "Ej. Logo frontal en vinilo textil", lines = 2) }
     }
 
-    // 2 · Máquina y material
-    Card(2, "Máquina y material") {
-        Text("Plotter", fontSize = 13.sp, color = C.label, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
+    // 2 · Máquina
+    Card(2, "Plotter") {
         if (ps.machines.isEmpty()) {
-            Hint("No hay plotters en el catálogo.")
+            Hint("No hay plotters en el catálogo (Más → Costos y máquinas).")
         } else {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ps.machines.forEach { m ->
                     val on = m.id == pvm.machineId
                     Text(m.name, fontSize = 13.sp, color = if (on) C.primary else C.text, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
@@ -55,23 +54,20 @@ fun ColumnScope.PlotterForm(vm: CalculatorViewModel, pvm: PlotterViewModel, go: 
             }
             ps.machine(pvm.machineId)?.let { Hint(machineSummary(it)) }
         }
-
-        Text("Material", fontSize = 13.sp, color = C.label, modifier = Modifier.padding(top = 14.dp))
-        if (ps.materials.isEmpty()) {
-            Hint("Todavía no hay materiales. Agrega el rollo que usas con su ancho, largo y precio de compra.")
-        }
-        ps.materials.forEach { m -> MaterialRow(m, ps, cur, selected = m.id == pvm.materialId) { pvm.selectMaterial(m.id) } }
-        LinkText("+ Agregar material", Modifier.padding(top = 6.dp)) { pvm.editMaterial(null) }
-        if (ps.materials.isNotEmpty()) Field("Color") { Input(pvm.color, { pvm.color = it }, "Ej. Blanco") }
     }
 
-    // 3 · Diseño
-    Card(3, "Diseño y cantidad") {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NumField("Ancho", pvm.width, { pvm.width = it }, unit = "cm", placeholder = "30")
-            NumField("Alto", pvm.height, { pvm.height = it }, unit = "cm", placeholder = "10")
-            NumField("Cantidad", pvm.qty, { pvm.qty = it }, integer = true)
+    // 3 · Diseños (uno por color, material o medida) y cantidad
+    Card(3, "Diseños y cantidad") {
+        if (ps.materials.isEmpty()) {
+            Hint("Todavía no hay materiales. Agrega el rollo que usas con su ancho, largo y precio de compra.")
+            LinkText("+ Agregar material", Modifier.padding(top = 6.dp)) { pvm.editMaterial(null) }
         }
+        pvm.designs.forEachIndexed { i, d -> if (ps.materials.isNotEmpty()) DesignBox(pvm, d, i, cur) }
+        if (ps.materials.isNotEmpty()) {
+            LinkText("+ Agregar diseño (otro color, material o medida)", Modifier.padding(top = 6.dp)) { pvm.addDesign() }
+            Hint("Cada diseño calcula su propio material y cargo de corte; el precio suma todos.")
+        }
+        Row(Modifier.padding(top = 4.dp)) { NumField("Unidades del producto", pvm.qty, { pvm.qty = it }, integer = true) }
         Text("Cálculo del material", fontSize = 13.sp, color = C.label, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
         Row(Modifier.fillMaxWidth().background(C.bg, RoundedCornerShape(10.dp)).padding(3.dp)) {
             listOf(PlotterMethod.SURFACE to "Por superficie", PlotterMethod.ROLL to "Por rollo").forEach { (m, label) ->
@@ -119,7 +115,8 @@ fun ColumnScope.PlotterForm(vm: CalculatorViewModel, pvm: PlotterViewModel, go: 
         is PlotterOutcome.Error -> CardBox { Text(o.message, color = C.red, fontSize = 14.sp, lineHeight = 19.sp) }
         is PlotterOutcome.Ok -> {
             PlotterResultCards(o.r, pvm.quantity, cur)
-            SendQuoteCard(vm, makeQuote = { pvm.makeQuote(vm.client, vm.s) }, onPreview = { go(Tab.QUOTES) })
+            AddToQuoteCard(nvm, vm.s, { nvm.itemPlotter(pvm, cur.decimals) }, openQuote)
+            LinkText("Limpiar el formulario para otro trabajo", Modifier.align(Alignment.CenterHorizontally)) { pvm.clearJob() }
         }
     }
 }
@@ -166,5 +163,32 @@ private fun PlotterResultCards(r: PlotterResult, qty: Int, cur: Currency) {
         Line("Margen de ganancia", "sobre material, corte, mano de obra y operación", fm(r.profit))
         Line("Ganancia total", "precio − costo total (incluye cargo de corte)", fm(r.earnings), green = true)
         Line("Precio de venta", null, fm(r.price), bold = true)
+    }
+}
+
+/** Un diseño: material (se elige de la lista), color, medidas y piezas por unidad. */
+@Composable
+private fun DesignBox(pvm: PlotterViewModel, d: DesignRow, index: Int, cur: Currency) {
+    val ps = pvm.ps
+    val many = pvm.designs.size > 1
+    Column(Modifier.padding(top = 10.dp).fillMaxWidth().border(1.dp, C.border, RoundedCornerShape(12.dp)).padding(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (many) "Diseño ${index + 1}" else "Diseño", fontWeight = FontWeight.SemiBold, color = C.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            if (many) Text("Quitar", color = C.red, fontSize = 13.sp, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { pvm.designs.remove(d) }.padding(6.dp))
+        }
+        val m = ps.material(d.materialId)
+        if (m != null && !d.picking) {
+            MaterialRow(m, ps, cur, selected = true) { d.picking = true }
+            Hint("Toca el material para cambiarlo.")
+        } else {
+            ps.materials.forEach { x -> MaterialRow(x, ps, cur, selected = x.id == d.materialId) { pvm.selectMaterial(d, x.id) } }
+            LinkText("+ Agregar material", Modifier.padding(top = 4.dp)) { pvm.editMaterial(null) }
+        }
+        Field("Color") { Input(d.color, { d.color = it }, "Ej. Blanco") }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            NumField("Ancho", d.width, { d.width = it }, unit = "cm", placeholder = "30")
+            NumField("Alto", d.height, { d.height = it }, unit = "cm", placeholder = "10")
+            NumField("Piezas/u", d.pieces, { d.pieces = it }, integer = true)
+        }
     }
 }

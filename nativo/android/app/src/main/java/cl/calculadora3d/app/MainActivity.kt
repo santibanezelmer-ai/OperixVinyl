@@ -70,8 +70,9 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.AccountBox
-import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -99,6 +100,7 @@ object C {
 class MainActivity : ComponentActivity() {
     private val vm: CalculatorViewModel by viewModels()
     private val pvm: PlotterViewModel by viewModels()
+    private val nvm: NexoraViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -106,7 +108,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(primary = C.primary, background = C.bg, surface = C.card)) {
-                AppRoot(vm, pvm)
+                AppRoot(vm, pvm, nvm)
             }
         }
     }
@@ -120,6 +122,7 @@ class MainActivity : ComponentActivity() {
     private fun handleIntent(intent: Intent?) {
         intent ?: return
         if (intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_VIEW) {
+            nvm.clearStack()
             vm.open(Tab.CALC)
             vm.choose(Process.PRINT3D) // los archivos .3mf / .gcode son de impresión 3D
         }
@@ -142,29 +145,34 @@ class MainActivity : ComponentActivity() {
 // ---------- Raíz: barra inferior y secciones ----------
 
 private fun Tab.icon(): ImageVector = when (this) {
+    Tab.HOME -> Icons.Filled.Home
     Tab.CALC -> Icons.Filled.Edit
     Tab.QUOTES -> Icons.AutoMirrored.Filled.Send
-    Tab.COSTS -> Icons.Filled.Build
-    Tab.BUSINESS -> Icons.Filled.AccountBox
+    Tab.INVENTORY -> Icons.AutoMirrored.Filled.List
+    Tab.MORE -> Icons.Filled.Menu
 }
 
 @Composable
-fun AppRoot(vm: CalculatorViewModel, pvm: PlotterViewModel) {
+fun AppRoot(vm: CalculatorViewModel, pvm: PlotterViewModel, nvm: NexoraViewModel) {
     val focus = LocalFocusManager.current
     val screens = rememberSaveableStateHolder() // conserva el scroll de cada sección
     fun go(t: Tab) {
         focus.clearFocus()
+        nvm.clearStack()
         vm.open(t)
     }
+    fun openQuote(id: String) { go(Tab.QUOTES); nvm.push(Route.QuoteView(id)) }
+    fun quote(p: Process) { vm.choose(p); go(Tab.CALC) }
 
     // Vive aquí (siempre activo) para no reiniciar el precio final al cambiar de sección
     val r = vm.result
     val wholesaleLow = if (r?.wholesale == true) r.low else null
     LaunchedEffect(wholesaleLow) { vm.syncWholesale(wholesaleLow) }
 
-    // Atrás: cierra un editor abierto; desde otra sección vuelve a Cotizar; desde Cotizar, sale como siempre
-    BackHandler(enabled = vm.tab != Tab.CALC) { go(Tab.CALC) }
+    // Atrás: cierra editores y pantallas abiertas (cada una lo maneja); desde otra sección vuelve a Inicio
     val editing = pvm.materialDraft != null || pvm.machineDraft != null
+    BackHandler(enabled = nvm.stack.isEmpty() && !editing && vm.tab != Tab.HOME) { go(Tab.HOME) }
+    val cur = vm.s.cur
 
     Scaffold(
         containerColor = C.bg,
@@ -173,24 +181,63 @@ fun AppRoot(vm: CalculatorViewModel, pvm: PlotterViewModel) {
         Box(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad).imePadding()) {
             screens.SaveableStateProvider(vm.tab.name) {
                 when (vm.tab) {
-                    Tab.CALC -> CalculateScreen(vm, pvm, ::go)
-                    Tab.QUOTES -> QuotesScreen(vm, pvm, ::go)
-                    Tab.COSTS -> CostsScreen(vm, pvm)
-                    Tab.BUSINESS -> BusinessScreen(vm)
+                    Tab.HOME -> HomeScreen(vm, nvm, ::quote, ::go)
+                    Tab.CALC -> CalculateScreen(vm, pvm, nvm, ::openQuote)
+                    Tab.QUOTES -> QuotesScreen(vm, nvm)
+                    Tab.INVENTORY -> InventoryScreen(nvm, pvm, cur)
+                    Tab.MORE -> MoreScreen(nvm)
+                }
+            }
+            // Pantallas abiertas encima de la sección (detalle, formularios, menú Más)
+            nvm.stack.lastOrNull()?.let { route ->
+                Box(Modifier.fillMaxSize().background(C.bg)) {
+                    screens.SaveableStateProvider("route-${nvm.stack.size}-$route") {
+                        when (route) {
+                            Route.Clients -> ClientsList(nvm)
+                            is Route.ClientView -> ClientView(route.id, nvm)
+                            is Route.ClientEdit -> ClientEditor(route.id, route.forQuote, nvm)
+                            is Route.ClientPick -> ClientPicker(route.quoteId, nvm)
+                            Route.Orders -> OrdersList(nvm)
+                            is Route.OrderView -> OrderView(route.id, nvm)
+                            Route.Reports -> ReportsScreen(vm, nvm)
+                            Route.Costs -> BackFrame(nvm::pop) { CostsScreen(vm, pvm) }
+                            Route.Business -> BusinessScreen(vm, nvm)
+                            Route.Backup -> BackupScreen(vm, pvm, nvm)
+                            is Route.QuoteView -> QuoteDetail(route.id, vm, nvm) { go(Tab.CALC) }
+                            is Route.StockView -> StockView(route.id, nvm, cur)
+                            is Route.StockEdit -> StockEditor(route.id, route.kind, nvm, pvm, cur)
+                        }
+                    }
                 }
             }
             // Editores de catálogo del plotter (se abren desde Cotizar o Costos)
             if (editing) {
                 Box(Modifier.fillMaxSize().background(C.bg)) {
-                    pvm.materialDraft?.let { MaterialEditor(pvm, it, vm.s.cur) }
-                    pvm.machineDraft?.let { MachineEditor(pvm, it, vm.s.cur) }
+                    pvm.materialDraft?.let { MaterialEditor(pvm, it, cur) }
+                    pvm.machineDraft?.let { MachineEditor(pvm, it, cur) }
                 }
             }
             // La lectura de MakerWorld sigue aunque el usuario cambie de sección
             vm.loadingUrl?.let { url ->
                 MakerWorldWebView(url, vm::onMakerWorldMessage) { vm.fail(ImportException("No se pudo abrir MakerWorld.")) }
             }
+            ToastHost(nvm, Modifier.align(Alignment.BottomCenter))
         }
+    }
+    ConfirmHost(nvm)
+}
+
+/** Barra "‹ Volver" sobre una pantalla que ya trae su propio scroll (Costos). */
+@Composable
+private fun BackFrame(onBack: () -> Unit, content: @Composable () -> Unit) {
+    BackHandler(onBack = onBack)
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().background(C.card).padding(horizontal = 8.dp, vertical = 4.dp)) {
+            Text("‹ Volver", color = C.primary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onBack).padding(horizontal = 8.dp, vertical = 10.dp))
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(C.border))
+        Box(Modifier.weight(1f)) { content() }
     }
 }
 
@@ -204,7 +251,7 @@ private fun BottomBar(current: Tab, onSelect: (Tab) -> Unit) {
                     selected = t == current,
                     onClick = { if (t != current) onSelect(t) },
                     icon = { Icon(t.icon(), contentDescription = null) },
-                    label = { Text(t.label, fontSize = 12.sp, maxLines = 1, fontWeight = if (t == current) FontWeight.SemiBold else FontWeight.Normal) },
+                    label = { Text(t.label, fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible, letterSpacing = (-0.2).sp, fontWeight = if (t == current) FontWeight.SemiBold else FontWeight.Normal) },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = C.primary, selectedTextColor = C.primary, indicatorColor = C.primarySoft,
                         unselectedIconColor = C.muted, unselectedTextColor = C.muted,

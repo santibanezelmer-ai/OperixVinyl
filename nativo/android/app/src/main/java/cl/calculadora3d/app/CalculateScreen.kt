@@ -46,14 +46,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun CalculateScreen(vm: CalculatorViewModel, pvm: PlotterViewModel, go: (Tab) -> Unit) {
+fun CalculateScreen(vm: CalculatorViewModel, pvm: PlotterViewModel, nvm: NexoraViewModel, openQuote: (String) -> Unit) {
     val result = vm.result
     val plotter = vm.process == Process.PLOTTER
     ScreenColumn("Cotizar", if (plotter) "Corte en plotter: material, medidas y cantidad para obtener el precio sugerido."
         else "Impresión 3D: importa o ingresa los datos y obtén el precio sugerido.") {
         ProcessSelector(vm.process, vm::choose)
         if (plotter) {
-            PlotterForm(vm, pvm, go)
+            PlotterForm(vm, pvm, nvm, openQuote)
         } else {
             ImportCard(vm)
 
@@ -75,19 +75,22 @@ fun CalculateScreen(vm: CalculatorViewModel, pvm: PlotterViewModel, go: (Tab) ->
                 MaterialSelector(vm)
                 val cur = vm.s.cur
                 Hint(Material.entries.joinToString(" · ") { "${it.name} ${money(vm.s.price(it), cur)}/g" })
-                LinkText("Editar precios en Costos") { go(Tab.COSTS) }
+                LinkText("Editar precios en Costos") { nvm.push(Route.Costs) }
             }
 
             // 3 · Parámetros
             Card(3, "Parámetros de cálculo") {
                 ParamsSummary(vm)
-                LinkText("Ajustar en Costos", Modifier.padding(top = 6.dp)) { go(Tab.COSTS) }
+                LinkText("Ajustar en Costos", Modifier.padding(top = 6.dp)) { nvm.push(Route.Costs) }
             }
 
             // Resultado
             ResultCard(vm, result)
 
-            if (result != null) SendQuoteCard(vm, makeQuote = vm::makeQuote, onPreview = { go(Tab.QUOTES) })
+            if (result != null) {
+                if (vm.quote == null) CardBox { Hint("Define el precio final para el cliente (rango mayorista) para agregarlo al presupuesto.") }
+                else AddToQuoteCard(nvm, vm.s, { nvm.item3d(vm) }, openQuote)
+            }
         }
     }
 }
@@ -189,51 +192,33 @@ private fun ResultCard(vm: CalculatorViewModel, r: CalcResult?) {
     }
 }
 
-// ---------- Enviar presupuesto (se usa en Calcular y en Presupuestos) ----------
+// ---------- Agregar al presupuesto (3D y plotter) ----------
 
+/**
+ * Copia el producto calculado al presupuesto en preparación (lo crea si no hay). El presupuesto se completa, emite
+ * y envía (PDF, texto, WhatsApp) desde Presupuestos.
+ */
 @Composable
-internal fun SendQuoteCard(vm: CalculatorViewModel, makeQuote: () -> Quote?, onPreview: (() -> Unit)? = null) {
-    val context = LocalContext.current
+internal fun AddToQuoteCard(nvm: NexoraViewModel, s: Settings, makeItem: () -> QuoteItem?, openQuote: (String) -> Unit) {
     val focus = LocalFocusManager.current
-    var alert by remember { mutableStateOf<String?>(null) }
-    val enabled = makeQuote() != null
+    val draft = nvm.data.activeDraft
+    val cur = s.cur
     CardBox {
-        Text("Enviar presupuesto", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.text)
-        Field("Cliente — opcional") { Input(vm.client, { vm.client = it }, "Ej. María González") }
-        Row(Modifier.padding(top = 14.dp).alpha(if (enabled) 1f else 0.45f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlineBtn("PDF", Modifier.weight(1f), enabled) {
-                focus.clearFocus()
-                makeQuote()?.let { q -> runCatching { exportPdf(context, q) }.onFailure { alert = it.message ?: it.toString() } }
-            }
-            OutlineBtn("Copiar texto", Modifier.weight(1.4f), enabled) {
-                focus.clearFocus()
-                makeQuote()?.let { q ->
-                    copyQuote(context, q)
-                    // Android 13+ ya muestra su propio aviso al copiar
-                    if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, "Presupuesto copiado", Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-        Button(
-            onClick = { makeQuote()?.let { if (!sendWhatsApp(context, it)) alert = "¿Tienes WhatsApp instalado?" } },
-            enabled = enabled,
-            shape = RoundedCornerShape(10.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = C.green, disabledContainerColor = C.green.copy(alpha = 0.45f)),
-            modifier = Modifier.padding(top = 8.dp).fillMaxWidth().height(46.dp),
-        ) { Text("Enviar por WhatsApp", fontWeight = FontWeight.Bold, color = Color.White) }
-        if (!enabled) Hint("Define el precio final para el cliente para poder enviarlo.", center = true)
-        else Hint("El presupuesto no incluye tus costos ni tu margen.", center = true)
-        if (onPreview != null && enabled) {
-            LinkText("Ver cómo lo recibe tu cliente", Modifier.align(Alignment.CenterHorizontally), onClick = onPreview)
-        }
-    }
-    alert?.let { msg ->
-        AlertDialog(
-            onDismissRequest = { alert = null },
-            title = { Text("No se pudo completar") },
-            text = { Text(msg) },
-            confirmButton = { TextButton({ alert = null }) { Text("OK") } },
+        Text("Agregar al presupuesto", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.text)
+        Text(
+            if (draft == null) "Se creará un presupuesto nuevo en borrador."
+            else "En preparación: ${draft.code}" + (if (draft.clientName.isNotBlank()) " · ${draft.clientName}" else "") +
+                " · ${draft.items.size} ${if (draft.items.size == 1) "producto" else "productos"} · ${money(draft.total, currencyOf(draft.currency))}",
+            fontSize = 13.sp, color = C.muted, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp),
         )
+        Button(
+            onClick = { focus.clearFocus(); makeItem()?.let { nvm.addItem(it, s) } },
+            shape = RoundedCornerShape(10.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = C.primary),
+            modifier = Modifier.padding(top = 12.dp).fillMaxWidth().height(46.dp),
+        ) { Text("Agregar al presupuesto", fontWeight = FontWeight.Bold, color = Color.White) }
+        nvm.data.activeDraft?.let { d -> LinkText("Ver ${d.code} y enviarlo", Modifier.align(Alignment.CenterHorizontally)) { openQuote(d.id) } }
+        Hint("Puedes sumar varios productos (3D y plotter) al mismo presupuesto. El cliente no ve tus costos ni tu margen; los precios en ${cur.code}.", center = true)
     }
 }
 
